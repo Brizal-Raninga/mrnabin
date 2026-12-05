@@ -25,7 +25,7 @@ def main(args: argparse.Namespace) -> None:
     seqs = list(sequences.values())
 
     # create the train and validate splits
-    random.shuffle(seqs)
+    random.Random(args.seed).shuffle(seqs)
     n = len(seqs)
     split_point = int(n * args.s)
     train_data = seqs[:split_point]
@@ -50,6 +50,7 @@ if __name__ == "__main__":
     parser.add_argument("mrna_files", nargs="+", type=str, help="list of mrna file paths")
     parser.add_argument("-k", type=int, default=4, help="kmer length")
     parser.add_argument("-s", type=float, default=0.5, help="train/val split")
+    parser.add_argument("--seed", type=int, default=0, help="seed for the train/val shuffle")
     parser.add_argument("-v", "--verbose", default=False, action="store_true")
     parser.add_argument("-o", "--outdir", type=str, help="output dir")
     parser.add_argument("-p", "--prefix", type=str, help="output file prefix")

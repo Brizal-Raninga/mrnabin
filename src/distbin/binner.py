@@ -158,7 +158,8 @@ class Binner:
         self, labels: list[str], distance_matrix: npt.NDArray, bins: list[set[str]]
     ) -> list[set[str]]:
         new_bins = [deepcopy(b) for b in bins]
-        binned = list(set.union(*bins))
+        binned = sorted(set.union(*bins))
+        binned_set = set(binned)
         label_to_idx = {l: i for i, l in enumerate(labels)}
         binned_cols = [label_to_idx[l] for l in binned]
         sub = distance_matrix[:, binned_cols]
@@ -166,7 +167,7 @@ class Binner:
         closest_dist = np.min(sub, axis=1)
 
         for i, l in enumerate(labels):
-            if l in binned:
+            if l in binned_set:
                 continue
             if closest_dist[i] > self.selection_threshold:
                 continue
