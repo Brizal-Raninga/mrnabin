@@ -73,22 +73,29 @@ jobs:
 
           echo "Extraction completed."
 
-          echo "Extracted directory sizes:"
-          du -sh "${DATA_DIR}/proteins" "${DATA_DIR}/transcriptomes"
-
           echo "Protein FASTA count:"
-          find "${DATA_DIR}/proteins" -type f -name "*.fasta" | wc -l
+          find "${DATA_DIR}/proteins" -type f -name "*.fasta" ! -path "*/__MACOSX/*" | wc -l
 
           echo "Transcriptome FASTA count:"
-          find "${DATA_DIR}/transcriptomes" -type f -name "*.fasta" | wc -l
+          find "${DATA_DIR}/transcriptomes" -type f -name "*.fasta" ! -path "*/__MACOSX/*" | wc -l
+
+          echo "Extracted directory sizes:"
+          du -sh "${DATA_DIR}/proteins" "${DATA_DIR}/transcriptomes"
 
       - name: Inspect transcriptome files
         shell: bash
         run: |
           set -euo pipefail
 
-          find "$RUNNER_TEMP/klv-data/transcriptomes" \
-            -type f -name "*.fasta" | sort | head -30
+          TRANSCRIPTOME_DIR="$RUNNER_TEMP/klv-data/transcriptomes"
+
+          echo "Actual transcriptome FASTA count:"
+          find "$TRANSCRIPTOME_DIR" \
+            -type f -name "*.fasta" ! -path "*/__MACOSX/*" | wc -l
+
+          echo "First 30 actual transcriptome files:"
+          find "$TRANSCRIPTOME_DIR" \
+            -type f -name "*.fasta" ! -path "*/__MACOSX/*" | sort | head -30
 
       - name: Report runner disk space
         if: always()
