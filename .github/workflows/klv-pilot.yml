@@ -1,0 +1,57 @@
+name: KLV Pilot
+
+on:
+  push:
+    branches:
+      - klv-pilot
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  download-data:
+    name: Download and verify pilot datasets
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout MRNABin
+        uses: actions/checkout@v4
+
+      - name: Check available disk space
+        run: df -h
+
+      - name: Download dataset archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/klv-archives"
+
+          gh release download klv-pilot-data-v1 \
+            --repo "$GITHUB_REPOSITORY" \
+            --dir "$RUNNER_TEMP/klv-archives" \
+            --pattern "*.zip"
+
+      - name: Verify downloaded archives
+        run: |
+          cd "$RUNNER_TEMP/klv-archives"
+
+          echo "Downloaded archives:"
+          ls -lh
+
+          test -f proteins_126_species.zip
+          test -f trimmed_assembled_transcriptomes_named.zip
+
+          echo "Checking ZIP integrity..."
+
+          for file in *.zip; do
+            unzip -t "$file" >/dev/null
+            echo "Verified: $file"
+          done
+
+          echo "Download and integrity checks passed."
+
+      - name: Report runner disk space
+        if: always()
+        run: df -h
