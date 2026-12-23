@@ -1,3 +1,4 @@
+
 name: KLV Pilot
 
 on:
@@ -35,6 +36,7 @@ jobs:
 
       - name: Verify downloaded archives
         run: |
+          set -euo pipefail
           cd "$RUNNER_TEMP/klv-archives"
 
           echo "Downloaded archives:"
@@ -51,6 +53,33 @@ jobs:
           done
 
           echo "Download and integrity checks passed."
+
+      - name: Extract pilot datasets
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          DATA_DIR="$RUNNER_TEMP/klv-data"
+
+          mkdir -p "${DATA_DIR}/proteins"
+          mkdir -p "${DATA_DIR}/transcriptomes"
+
+          unzip -q "$RUNNER_TEMP/klv-archives/proteins_126_species.zip" \
+            -d "${DATA_DIR}/proteins"
+
+          unzip -q "$RUNNER_TEMP/klv-archives/trimmed_assembled_transcriptomes_named.zip" \
+            -d "${DATA_DIR}/transcriptomes"
+
+          echo "Extraction completed."
+
+          echo "Extracted directory sizes:"
+          du -sh "${DATA_DIR}/proteins" "${DATA_DIR}/transcriptomes"
+
+          echo "Protein FASTA count:"
+          find "${DATA_DIR}/proteins" -type f -name "*.fasta" | wc -l
+
+          echo "Transcriptome FASTA count:"
+          find "${DATA_DIR}/transcriptomes" -type f -name "*.fasta" | wc -l
 
       - name: Report runner disk space
         if: always()
