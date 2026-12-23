@@ -35,6 +35,7 @@ jobs:
             --pattern "*.zip"
 
       - name: Verify downloaded archives
+        shell: bash
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/klv-archives"
@@ -80,6 +81,14 @@ jobs:
 
           echo "Transcriptome FASTA count:"
           find "${DATA_DIR}/transcriptomes" -type f -name "*.fasta" | wc -l
+
+      - name: Inspect transcriptome files
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          find "$RUNNER_TEMP/klv-data/transcriptomes" \
+            -type f -name "*.fasta" | sort | head -30
 
       - name: Report runner disk space
         if: always()
