@@ -1,4 +1,4 @@
-
+```yaml
 name: KLV Pilot
 
 on:
@@ -12,13 +12,21 @@ permissions:
 
 jobs:
   download-data:
-    name: Download and verify pilot datasets
+    name: Download, verify, and run KLV pilot
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 360
 
     steps:
-      - name: Checkout MRNABin
+      - name: Checkout mrnabin
         uses: actions/checkout@v4
+
+      - name: Set up Python 3.14
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
 
       - name: Check available disk space
         run: df -h
@@ -27,6 +35,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
           mkdir -p "$RUNNER_TEMP/klv-archives"
 
           gh release download klv-pilot-data-v1 \
@@ -40,20 +49,15 @@ jobs:
           set -euo pipefail
           cd "$RUNNER_TEMP/klv-archives"
 
-          echo "Downloaded archives:"
           ls -lh
 
           test -f proteins_126_species.zip
           test -f trimmed_assembled_transcriptomes_named.zip
 
-          echo "Checking ZIP integrity..."
-
           for file in *.zip; do
             unzip -t "$file" >/dev/null
             echo "Verified: $file"
           done
-
-          echo "Download and integrity checks passed."
 
       - name: Extract pilot datasets
         shell: bash
@@ -71,27 +75,47 @@ jobs:
           unzip -q "$RUNNER_TEMP/klv-archives/trimmed_assembled_transcriptomes_named.zip" \
             -d "${DATA_DIR}/transcriptomes"
 
-          echo "Extraction completed."
+          PROTEIN_COUNT=$(find "${DATA_DIR}/proteins" \
+            -type f -name "*.fasta" ! -path "*/__MACOSX/*" | wc -l)
 
-          echo "Protein FASTA count:"
-          find "${DATA_DIR}/proteins" -type f -name "*.fasta" ! -path "*/__MACOSX/*" | wc -l
+          TRANSCRIPTOME_COUNT=$(find "${DATA_DIR}/transcriptomes" \
+            -type f -name "*.fasta" ! -path "*/__MACOSX/*" | wc -l)
 
-          echo "Transcriptome FASTA count:"
-          find "${DATA_DIR}/transcriptomes" -type f -name "*.fasta" ! -path "*/__MACOSX/*" | wc -l
+          echo "Protein FASTA files: $PROTEIN_COUNT"
+          echo "Transcriptome FASTA files: $TRANSCRIPTOME_COUNT"
 
-          echo "Extracted directory sizes:"
+          test "$PROTEIN_COUNT" -eq 126
+          test "$TRANSCRIPTOME_COUNT" -eq 126
+
           du -sh "${DATA_DIR}/proteins" "${DATA_DIR}/transcriptomes"
 
-      - name: Inspect protein files
-        shell: bash
+      - name: Install mrnabin
         run: |
-          set -euo pipefail
+          uv pip install --system .
 
-          PROTEIN_DIR="$RUNNER_TEMP/klv-data/proteins"
+      - name: Preflight pilot script
+        env:
+          PROTEIN_DIR: ${{ runner.temp }}/klv-data/proteins
+          TRANSCRIPTOME_DIR: ${{ runner.temp }}/klv-data/transcriptomes/trimmed_assembled_transcriptomes_named
+        run: |
+          python -m py_compile scripts/run_klv_pilot.py
 
-          echo "First 30 actual protein files:"
-          find "$PROTEIN_DIR" \
-            -type f -name "*.fasta" ! -path "*/__MACOSX/*" | sort | head -30
+      - name: Run KLV pilot
+        env:
+          PROTEIN_DIR: ${{ runner.temp }}/klv-data/proteins
+          TRANSCRIPTOME_DIR: ${{ runner.temp }}/klv-data/transcriptomes/trimmed_assembled_transcriptomes_named
+          OUTPUT_FILE: klv_pilot_results.csv
+        run: |
+          python scripts/run_klv_pilot.py
+
+      - name: Upload KLV pilot results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: klv-pilot-results
+          path: klv_pilot_results.csv
+          if-no-files-found: warn
+          retention-days: 30
 
       - name: Report runner disk space
         if: always()
