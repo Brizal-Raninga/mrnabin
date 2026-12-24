@@ -3,13 +3,21 @@ name: KLV DUST Temporary Experiment
 
 on:
   workflow_dispatch:
+    inputs:
+      batch:
+        description: "Select species-pair batch"
+        required: true
+        type: choice
+        options:
+          - "1-5"
+          - "6-10"
 
 permissions:
   contents: read
 
 jobs:
   dust-experiment:
-    name: Standard KLV vs DUST-KLV (10 pairs)
+    name: KLV vs DUST-KLV (Pairs ${{ inputs.batch }})
     runs-on: ubuntu-latest
     timeout-minutes: 360
 
@@ -67,12 +75,26 @@ jobs:
           python -m py_compile scripts/run_klv_dust_temp.py
           python -m py_compile scripts/setup/prepare_dust_pair.py
 
-      - name: Run all 10 species pairs
+      - name: Run selected five pairs
         env:
           PROTEIN_DIR: ${{ runner.temp }}/klv-data/proteins
           TRANSCRIPTOME_DIR: ${{ runner.temp }}/klv-data/transcriptomes/trimmed_assembled_transcriptomes_named
+          BATCH: ${{ inputs.batch }}
         run: |
-          python scripts/run_klv_dust_temp.py
+          set -euo pipefail
+
+          if [[ "$BATCH" == "1-5" ]]; then
+            PAIRS="1 2 3 4 5"
+          else
+            PAIRS="6 7 8 9 10"
+          fi
+
+          for pair in $PAIRS; do
+            echo "======================================"
+            echo "Running species pair $pair"
+            echo "======================================"
+            python scripts/run_klv_dust_temp.py --pair-id "$pair"
+          done
 
       - name: Report remaining disk space
         if: always()
