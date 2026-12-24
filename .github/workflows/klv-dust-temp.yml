@@ -1,0 +1,79 @@
+
+name: KLV DUST Temporary Experiment
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dust-experiment:
+    name: Standard KLV vs DUST-KLV (10 pairs)
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+
+    steps:
+      - name: Checkout mrnabin
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Check available disk space
+        run: df -h
+
+      - name: Install BLAST+ and DUST
+        run: |
+          bash scripts/setup/install_blast.sh
+          echo "$HOME/.local/ncbi-blast-2.17.0+/bin" >> "$GITHUB_PATH"
+
+      - name: Download dataset archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/klv-archives"
+          gh release download klv-pilot-data-v1 \
+            --repo "$GITHUB_REPOSITORY" \
+            --dir "$RUNNER_TEMP/klv-archives" \
+            --pattern "*.zip"
+
+      - name: Extract datasets
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/klv-data/proteins"
+          mkdir -p "$RUNNER_TEMP/klv-data/transcriptomes"
+
+          unzip -q "$RUNNER_TEMP/klv-archives/proteins_126_species.zip" \
+            -d "$RUNNER_TEMP/klv-data/proteins"
+
+          unzip -q "$RUNNER_TEMP/klv-archives/trimmed_assembled_transcriptomes_named.zip" \
+            -d "$RUNNER_TEMP/klv-data/transcriptomes"
+
+          echo "Dataset extraction completed."
+          df -h
+
+      - name: Install mrnabin
+        run: uv pip install --system .
+
+      - name: Validate scripts
+        run: |
+          python -m py_compile scripts/run_klv_dust_temp.py
+          python -m py_compile scripts/setup/prepare_dust_pair.py
+
+      - name: Run all 10 species pairs
+        env:
+          PROTEIN_DIR: ${{ runner.temp }}/klv-data/proteins
+          TRANSCRIPTOME_DIR: ${{ runner.temp }}/klv-data/transcriptomes/trimmed_assembled_transcriptomes_named
+        run: |
+          python scripts/run_klv_dust_temp.py
+
+      - name: Report remaining disk space
+        if: always()
+        run: df -h
