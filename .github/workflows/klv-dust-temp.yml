@@ -1,7 +1,13 @@
-
 name: KLV DUST Temporary Experiment
 
 on:
+  push:
+    branches:
+      - klv-pilot
+    paths:
+      - '.github/workflows/klv-dust-temp.yml'
+      - 'scripts/run_klv_dust_temp.py'
+      - 'scripts/setup/**'
   workflow_dispatch:
     inputs:
       batch:
@@ -17,7 +23,7 @@ permissions:
 
 jobs:
   dust-experiment:
-    name: KLV vs DUST-KLV (Pairs ${{ inputs.batch }})
+    name: KLV vs DUST-KLV
     runs-on: ubuntu-latest
     timeout-minutes: 360
 
@@ -79,14 +85,17 @@ jobs:
         env:
           PROTEIN_DIR: ${{ runner.temp }}/klv-data/proteins
           TRANSCRIPTOME_DIR: ${{ runner.temp }}/klv-data/transcriptomes/trimmed_assembled_transcriptomes_named
-          BATCH: ${{ inputs.batch }}
+          BATCH: ${{ inputs.batch || '1-5' }}
         run: |
           set -euo pipefail
 
           if [[ "$BATCH" == "1-5" ]]; then
             PAIRS="1 2 3 4 5"
-          else
+          elif [[ "$BATCH" == "6-10" ]]; then
             PAIRS="6 7 8 9 10"
+          else
+            echo "Invalid batch: $BATCH"
+            exit 1
           fi
 
           for pair in $PAIRS; do
