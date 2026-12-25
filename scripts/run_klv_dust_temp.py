@@ -265,9 +265,14 @@ def report_masking(original_a, original_b, masked):
 
 
 def compare_memberships(standard, dust):
-    if list(standard) != list(dust):
+    if standard.keys() != dust.keys():
+        missing_from_dust = set(standard) - set(dust)
+        missing_from_standard = set(dust) - set(standard)
+
         raise ValueError(
-            "Standard and DUST sequence IDs/order differ."
+            "Standard and DUST sequence IDs differ. "
+            f"Missing from DUST: {len(missing_from_dust)}; "
+            f"missing from standard: {len(missing_from_standard)}."
         )
 
     standard_bins = {}
